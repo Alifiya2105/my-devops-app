@@ -3,53 +3,50 @@ name: CI-CD Pipeline
 on:
   push:
     branches:
-      - main
-  pull_request:
-    branches:
-      - main
+      - main  # trigger on main branch
 
 jobs:
-  ci:
+  build-and-deploy:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout Code
+      # Step 1: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v3
 
-      - name: Run Tests
-        run: |
-          echo "No tests configured yet"
-          # pytest can go here if you add tests
-
-  cd:
-    runs-on: ubuntu-latest
-    needs: ci
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v3
-
+      # Step 2: Log in to Docker Hub
       - name: Log in to Docker Hub
         uses: docker/login-action@v2
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      - name: Build and Push Docker Image
+      # Step 3: Build Docker image
+      - name: Build Docker image
         run: |
-          docker build -t myapp:latest .
-          docker tag myapp:latest ${{ secrets.DOCKER_USERNAME }}/myapp:latest
-          docker push ${{ secrets.DOCKER_USERNAME }}/myapp:latest
+          docker build -t myapp:${{ github.sha }} .
 
-      - name: Set up kubectl
-        uses: aws/setup-kubectl@v3
-        with:
-          version: 'latest'
-
-      - name: Configure kubeconfig
+      # Step 4: Push Docker image
+      - name: Push Docker image
         run: |
-          echo "${{ secrets.KUBECONFIG }}" > kubeconfig
-          export KUBECONFIG=kubeconfig
+          docker tag myapp:${{ github.sha }} ${{ secrets.DOCKER_USERNAME }}/myapp:${{ github.sha }}
+          docker push ${{ secrets.DOCKER_USERNAME }}/myapp:${{ github.sha }}
 
+      # Step 5: Set kubeconfig if secret exists
+      - name: Set kubeconfig
+        if: ${{ secrets.KUBECONFIG != '' }}
+        run: |
+          echo "${{ secrets.KUBECONFIG }}" > $HOME/kubeconfig.yaml
+        env:
+          KUBECONFIG: $HOME/kubeconfig.yaml
+
+      # Step 6: Deploy to Kubernetes
       - name: Deploy to Kubernetes
+        if: ${{ secrets.KUBECONFIG != '' }}
         run: |
-          kubectl apply -f k8s/deployment.yaml
-          kubectl rollout status deployment/myapp-deployment
+          kubectl --kubeconfig=$HOME/kubeconfig.yaml apply -f deployment.yaml
+
+      # Step 7: Notify if kubeconfig secret is missing
+      - name: Secret missing
+        if: ${{ secrets.KUBECONFIG == '' }}
+        run: echo "KUBECONFIG secret is missing! Deployment skipped."
