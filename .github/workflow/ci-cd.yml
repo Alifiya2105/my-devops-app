@@ -40,7 +40,7 @@ jobs:
           docker push ${{ secrets.DOCKER_USERNAME }}/myapp:latest
 
       - name: Set up kubectl
-        uses: azure/setup-kubectl@v3
+        uses: aws/setup-kubectl@v3
         with:
           version: 'latest'
 
