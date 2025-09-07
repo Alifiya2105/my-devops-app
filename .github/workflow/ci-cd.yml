@@ -9,6 +9,9 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
 
+    env:
+      KUBECONFIG_SECRET: ${{ secrets.KUBECONFIG }}
+
     steps:
       # Step 1: Checkout code
       - name: Checkout repository
@@ -34,7 +37,7 @@ jobs:
 
       # Step 5: Set kubeconfig if secret exists
       - name: Set kubeconfig
-        if: ${{ secrets.KUBECONFIG != '' }}
+        if: ${{ env.KUBECONFIG_SECRET != '' }}
         run: |
           echo "${{ secrets.KUBECONFIG }}" > $HOME/kubeconfig.yaml
         env:
@@ -42,11 +45,11 @@ jobs:
 
       # Step 6: Deploy to Kubernetes
       - name: Deploy to Kubernetes
-        if: ${{ secrets.KUBECONFIG != '' }}
+        if: ${{ env.KUBECONFIG_SECRET != '' }}
         run: |
           kubectl --kubeconfig=$HOME/kubeconfig.yaml apply -f deployment.yaml
 
       # Step 7: Notify if kubeconfig secret is missing
       - name: Secret missing
-        if: ${{ secrets.KUBECONFIG == '' }}
-        run: echo "KUBECONFIG secret is missing! Deployment skipped."
+        if: ${{ env.KUBECONFIG_SECRET == '' }}
+        run: echo "⚠️ KUBECONFIG secret is missing! Deployment skipped."
